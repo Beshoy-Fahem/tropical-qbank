@@ -178,7 +178,7 @@
   function viewHawary() {
     var html = header('هواري', { back: '#/' });
     html += '<div class="wrap">';
-    html += '<p class="sub">' + HAW.length + ' سؤال من ملف د. هواري — الإجابات زي ما هي في مفتاح إجابته.</p>';
+    html += '<p class="sub">' + HAW.length + ' سؤال من ملف د. هواري — الإجابات من مفتاح إجابته، و3 منهم متصححين.</p>';
     html += '<div class="rows">';
     HAW.forEach(function (q) {
       var st = S.a[q.i] ? (S.a[q.i] === q.a ? '✓' : '✗') : '';
