@@ -2,7 +2,7 @@
   'use strict';
 
   var KEY = 'tq:v1';
-  var DATA = null, QIDX = {}, BYCHAP = {};
+  var DATA = null, QIDX = {}, BYCHAP = {}, HAW = [];
   var S = load();
 
   function load() {
@@ -38,7 +38,7 @@
   function stats() {
     var answered = 0, correct = 0;
     for (var id in S.a) {
-      if (!QIDX[id]) continue;
+      if (!QIDX[id] || id.charAt(0) === 'H') continue;
       answered++;
       if (S.a[id] === QIDX[id].a) correct++;
     }
@@ -74,6 +74,12 @@
       '<button class="shortcut" data-go="#/wrong"><span class="n">' + st.wrong + '</span><span class="tx"><b>اللي غلطت فيه</b><small>راجع أخطاءك</small></span></button>' +
       '<button class="shortcut" data-go="#/hard"><span class="n">' + st.hard + '</span><span class="tx"><b>الأسئلة الصعبة</b><small>اللي علّمت عليها ★</small></span></button>' +
       '</div>';
+    var hawDone = HAW.filter(function (q) { return S.a[q.i]; }).length;
+    html += '<button class="ch" data-go="#/hawary" style="margin-bottom:8px">' +
+      '<div class="ch-top"><span class="ch-num" style="background:var(--star);color:#12111b">ه</span>' +
+      '<span class="ch-t" style="direction:rtl;text-align:right">هواري</span><span class="ch-c">' + HAW.length + ' سؤال</span></div>' +
+      '<div class="ch-s" style="direction:rtl;text-align:right">أسئلة من ملف د. هواري بإجابات مفتاحه</div>' +
+      '<div class="ch-bar"><i style="width:' + (HAW.length ? Math.round(hawDone / HAW.length * 100) : 0) + '%"></i></div></button>';
     html += '<div class="chlist">';
     DATA.chapters.forEach(function (c) {
       var qs = BYCHAP[c.n] || [];
@@ -118,16 +124,19 @@
   function viewQuestion(id, back) {
     var q = QIDX[id];
     if (!q) return viewHome();
-    var ch = DATA.chapters.filter(function (c) { return c.n === q.c; })[0];
-    var qs = BYCHAP[q.c] || [];
+    var isHaw = q.i.charAt(0) === 'H';
+    var qs = isHaw ? HAW : (BYCHAP[q.c] || []);
+    var ch = isHaw ? null : DATA.chapters.filter(function (c) { return c.n === q.c; })[0];
     var pos = 0;
     qs.forEach(function (x, i) { if (x.i === q.i) pos = i; });
     var ans = S.a[id] || null;
     var correct = ans === q.a;
+    var home = isHaw ? '#/hawary' : ('#/c/' + q.c);
+    var meta = isHaw ? ('سؤال ' + q.n) : ('الفصل ' + q.c + ' — ' + (ch ? ch.t : ''));
 
-    var html = header('سؤال ' + (pos + 1) + ' من ' + qs.length, { back: back || ('#/c/' + q.c), star: id });
+    var html = header('سؤال ' + (pos + 1) + ' من ' + qs.length, { back: back || home, star: id });
     html += '<div class="wrap"><div class="qcard">';
-    html += '<div class="qmeta"><span class="tag">' + q.i + '</span><span class="tag">الفصل ' + q.c + ' — ' + esc(ch ? ch.t : '') + '</span></div>';
+    html += '<div class="qmeta"><span class="tag">' + (isHaw ? 'هواري ' + q.n : q.i) + '</span><span class="tag">' + esc(meta) + '</span></div>';
     if (q.v) html += '<p class="vig">' + esc(q.v) + '</p>';
     html += '<p class="stem">' + esc(q.s) + '</p>';
     (q.g || []).forEach(function (src) {
@@ -146,10 +155,10 @@
     });
     html += '</div>';
 
-    if (ans) {
+    if (ans && (q.e || !correct)) {
       html += '<div class="explain ' + (correct ? 'ok' : 'no') + '">';
       html += '<h4>' + (correct ? 'إجابة صحيحة ✓' : 'إجابة غلط ✗ — الصح ' + q.a) + '</h4>';
-      html += '<p class="why"><b class="lbl">التفسير من مفتاح الإجابة:</b> ' + esc(q.e) + '</p>';
+      if (q.e) html += '<p class="why"><b class="lbl">التفسير من مفتاح الإجابة:</b> ' + esc(q.e) + '</p>';
       if (q.f) html += '<p class="note">الإجابة دي مش من الكتب — زي ما اتجاوبت في الامتحان.</p>';
       html += '</div>';
       html += '<div class="row">' +
@@ -159,9 +168,25 @@
     }
 
     html += '<div class="row">' +
-      '<button class="btn" data-go="' + (pos > 0 ? '#/q/' + qs[pos - 1].i : '#/c/' + q.c) + '">' + (pos > 0 ? 'السابق' : 'الفصل') + '</button>' +
-      '<button class="btn primary" data-go="' + (pos < qs.length - 1 ? '#/q/' + qs[pos + 1].i : '#/c/' + q.c) + '">' + (pos < qs.length - 1 ? 'التالي' : 'خلص الفصل') + '</button>' +
+      '<button class="btn" data-go="' + (pos > 0 ? '#/q/' + qs[pos - 1].i : home) + '">' + (pos > 0 ? 'السابق' : (isHaw ? 'هواري' : 'الفصل')) + '</button>' +
+      '<button class="btn primary" data-go="' + (pos < qs.length - 1 ? '#/q/' + qs[pos + 1].i : home) + '">' + (pos < qs.length - 1 ? 'التالي' : 'خلص') + '</button>' +
       '</div>';
+    html += '</div></div>';
+    return html;
+  }
+
+  function viewHawary() {
+    var html = header('هواري', { back: '#/' });
+    html += '<div class="wrap">';
+    html += '<p class="sub">' + HAW.length + ' سؤال من ملف د. هواري — الإجابات زي ما هي في مفتاح إجابته.</p>';
+    html += '<div class="rows">';
+    HAW.forEach(function (q) {
+      var st = S.a[q.i] ? (S.a[q.i] === q.a ? '✓' : '✗') : '';
+      html += '<button class="rowitem" data-go="#/q/' + q.i + '">' +
+        '<span class="id">' + q.n + '</span>' +
+        '<span class="tx">' + esc(q.s) + '</span>' +
+        '<span class="st">' + st + (has(S.h, q.i) ? '★' : '') + '</span></button>';
+    });
     html += '</div></div>';
     return html;
   }
@@ -202,6 +227,7 @@
     var parts = h.split('/');
     if (parts[0] === 'c' && parts[1]) return viewChapter(Number(parts[1]));
     if (parts[0] === 'q' && parts[1]) return viewQuestion(parts[1], backStack[parts[1]]);
+    if (parts[0] === 'hawary') return viewHawary();
     if (parts[0] === 'wrong') return viewList('wrong');
     if (parts[0] === 'hard') return viewList('hard');
     return viewHome();
@@ -273,6 +299,7 @@
       QIDX[q.i] = q;
       (BYCHAP[q.c] = BYCHAP[q.c] || []).push(q);
     });
+    (DATA.hawary || []).forEach(function (q) { QIDX[q.i] = q; HAW.push(q); });
     // remember where a question was opened from, for the back button
     document.addEventListener('click', function (e) {
       var t = e.target.closest ? e.target.closest('[data-go^="#/q/"]') : null;
